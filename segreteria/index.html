@@ -125,6 +125,7 @@ body.editing .bar{display:none}
     <div><h1>KOV <b>·</b> Segreteria</h1><div class="sub" id="foglio"></div></div>
     <button class="x" style="font-size:22px" title="Collegamento" onclick="apriSetup()">⚙</button>
   </header>
+  <div class="warn" id="avvisoMotore" style="display:none;background:#3a1d1a;border-radius:14px;padding:10px 12px;margin-bottom:12px;font-weight:700">Il motore nel foglio non è aggiornato: incolla il nuovo Codice.gs in Apps Script e pubblica una Nuova versione. Finché non lo fai, l'aggiunta di giocatori nuovi è bloccata.</div>
   <div class="tabs"><button id="tSerata" class="on" onclick="tab('serata')">Serata</button><button id="tCassa" onclick="tab('cassa')">Cassa</button></div>
   <div id="vSerata"></div>
   <div id="vCassa" style="display:none"></div>
@@ -176,6 +177,7 @@ body.editing .bar{display:none}
 
 <script>
 const MESI=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+const MOTORE_RICHIESTO=3;
 let S=null, J=0, SUB="partite", APERTO=null, BOZZA=null, cerca="", mostraAltriPag=false, C=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -214,6 +216,8 @@ function chiedi(t,ok,fn){$("dTesto").textContent=t;$("dOk").textContent=ok;$("dO
 
 function carica(stato,tieniGiornata){
   S=stato; $("foglio").textContent=S.foglio;
+  const vecchio=!(S.motore>=MOTORE_RICHIESTO);
+  $("avvisoMotore").style.display=vecchio?"":"none";
   if(!tieniGiornata){const k=S.giornate.findIndex(g=>!g.giocata); J=k<0?S.giornate.length-1:k;}
   if(J>=S.giornate.length)J=S.giornate.length-1;
   C=JSON.parse(JSON.stringify(S.cassa)); C.spese.forEach(r=>r._neg=r.euro!==""&&r.euro<0);
@@ -377,6 +381,7 @@ function anteprimaNome(){const c=$("nCognome").value.trim(),n=$("nNome").value.t
 function apriNuovo(){$("nAnte").textContent="";$("mNuovo").classList.add("show");$("nCognome").value="";$("nNome").value="";setTimeout(()=>$("nCognome").focus(),50);}
 function chiudi(){$("mNuovo").classList.remove("show");}
 async function nuovo(){
+  if(!(S&&S.motore>=MOTORE_RICHIESTO)){toast("Prima aggiorna il motore (Codice.gs → Nuova versione)",true);return;}
   const c=$("nCognome").value.trim(),n=$("nNome").value.trim(); if(!c||!n){toast("Servono cognome e nome",true);return;}
   chiudi();
   const r=await call("aggiungiGiocatore",c,n);
