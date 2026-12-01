@@ -500,7 +500,7 @@ html[data-theme=light] .rfact b,html[data-theme=light] .rintro b,html[data-theme
 
 <script>
 /* ===================== IMPOSTAZIONI ===================== */
-const APP_VERSION = "1.4";
+const APP_VERSION = "1.4.1";
 const CONFIG = {
   sheetId: "1i-faQl6fIT4OdCmS6gsNO1iZvxIdP2K7wcLX5ad2Tl8",
   gids: { Regolamento: "1715913336", Classifica: "0", SetPartite: "701373575", Quote: "2069354552" },
@@ -1046,11 +1046,9 @@ render(); refresh(); checkUpdate();
 setTimeout(()=>{const sp=document.getElementById('splash');if(sp)sp.remove();},2700);
 /* ---- novità della versione: mostrate una volta sola ---- */
 const NOVITA={ver:APP_VERSION, voci:[
-  ["Presenze più pulite","In Home le presenze sono una pillola: tocca il + per vedere il grafico delle serate."],
-  ["Debiti a portata di mano","Nelle Quote chi deve ancora pagare è subito in alto: tocca «vedi chi ↓» sotto Da ricevere."],
-  ["Storico più corto","Si vedono le ultime 2 serate, le altre si aprono con il +."],
-  ["La tua ultima serata","Nella scheda di ogni giocatore l'ultima serata è evidenziata in giallo."],
-  ["Regolamento animato","Tocca l'icona del regolamento in alto e guarda come si apre."]
+  ["Paghi in anticipo? Ora si vede","Se versi più di quanto devi, i soldi coprono 3 € per ogni serata giocata, dalla più vecchia."],
+  ["Credito per le prossime serate","L'avanzo diventa credito: nella tua scheda trovi «Credito +X €» e le serate future risultano già pagate."],
+  ["Pagamenti per serata più chiari","Ogni serata mostra ✓ 3 €, «1 € su 3 €» se coperta in parte, oppure «da pagare»."]
 ]};
 function showNovita(force){
   let seen=null; try{seen=localStorage.getItem("kov_novita");}catch(e){}
