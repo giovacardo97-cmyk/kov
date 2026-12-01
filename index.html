@@ -376,6 +376,9 @@ h1.big em{font-style:normal;color:var(--lime)}
 #novita .nv b{display:block;font-size:15.5px;font-weight:800;color:var(--fg,#fff)}
 #novita .nv p{margin:2px 0 0;font-size:13.5px;line-height:1.4;color:var(--mute);font-weight:500}
 #novita .nok{display:block;width:100%;margin-top:12px;background:var(--lime);color:#111;border-radius:30px;padding:15px;font-size:16px;font-weight:800;text-align:center}
+.wr .am.cred{color:#2f9e44}
+.kv.credk{box-shadow:inset 0 0 0 2px var(--lime)}
+.kv .k small{display:block;font-size:12px;color:var(--mute);font-weight:600}
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:30;overflow-y:auto;background:var(--bg);transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
 .sheet.open{transform:none}
@@ -831,6 +834,17 @@ function vaiDebiti(){const d=document.getElementById("debiti");if(!d)return;d.sc
 function toggleFold(btn){const f=btn.closest(".fold");const o=!f.classList.contains("open");
   if(o)f.querySelectorAll(".pres-in .row").forEach((r,i)=>{r.style.animationDelay=(80+i*45)+"ms";});
   f.classList.toggle("open",o);btn.setAttribute("aria-expanded",o);}
+/* quote: distribuisce quanto versato (3 € a serata, dalla più vecchia); l'avanzo è credito */
+function allocaQuote(p){
+  const Q=CONFIG.quota||3, q=p.q||[];
+  const somma=q.reduce((t,x)=>t+(isNaN(x.eur)?0:x.eur),0);
+  let cassa=!isNaN(p.versato)?p.versato:somma;
+  const serate=[];
+  q.forEach((x,j)=>{ if(!x.c) return; const pag=Math.max(0,Math.min(Q,cassa)); cassa-=pag; serate.push({j,lab:(MODEL.qdates||[])[j],pag,full:pag>=Q-0.001}); });
+  const credito=Math.max(0,Math.round(cassa*100)/100);
+  const debito=serate.reduce((t,x)=>t+(Q-x.pag),0);
+  return {serate,credito,debito:Math.round(debito*100)/100,Q};
+}
 function viewQuote(){
   const P=Object.values(MODEL.players);
   const vers=P.reduce((s,p)=>s+(isNaN(p.versato)?0:p.versato),0);
@@ -841,7 +855,7 @@ function viewQuote(){
   const daVers=MODEL.costoPalestra!=null?MODEL.costoPalestra:(CONFIG.costoPalestra==null?null:CONFIG.costoPalestra*MODEL.giornate);
   const netto=daVers==null?null:vers-daVers;
   const wr=p=>`<button class="wr" data-p="${esc(p.key)}">${av(p)}<div class="mid"><div class="nm">${esc(p.nomeCompleto)}</div><div class="ds">${pres(p.pres)} · versato ${eur(p.versato)}</div></div>
-    ${p.dapagare<0?`<div class="am neg">${eur(p.dapagare)}</div>`:`<div class="ok">${ICON.check}</div>`}</button>`;
+    ${p.dapagare<0?`<div class="am neg">${eur(p.dapagare)}</div>`:(p.dapagare>0.001?`<div class="am cred">+${eur(p.dapagare)}</div>`:`<div class="ok">${ICON.check}</div>`)}</button>`;
   return `<h1 class="big">Le <em>quote</em>${ARROW}</h1><p class="sub">La palestra si paga insieme 💪</p>
   <div class="cash"><svg class="ast" viewBox="0 0 100 100"><path d="M50 4v92M4 50h92M17 17l66 66M83 17 17 83"/></svg>
     <div class="k">KOV · CASSA</div><div class="t">Soldi in cassa</div><div class="n">${eur(vers)}</div><div class="bt">palestra €${CONFIG.costoPalestra||"–"} / serata</div></div>
@@ -949,7 +963,7 @@ function openP(k){
   const sets=(p.setV||0)+(p.setP||0);
   const wins=ms.filter(m=>m&&m.v>m.p).length, played=ms.filter(Boolean).length;
   const gioc=isNaN(p.giocate)?played:p.giocate;
-  const hist=(p.q||[]).map((x,j)=>({lab:(MODEL.qdates||[])[j],c:x.c,eur:x.eur,paid:!isNaN(x.eur)&&x.eur>0})).filter(x=>x.c||x.paid).reverse();
+  const AQ=allocaQuote(p), hist=AQ.serate.slice().reverse();
   $("#sheetIn").innerHTML=`
   <div class="shtop"><button class="rb" onclick="closeP()" aria-label="Indietro">${ICON.back}</button>
     <div class="tt"><b>${femm(p.nome)?"Giocatrice":"Giocatore"}</b>${p.dentro?"in classifica":"fuori classifica"}</div>
@@ -965,10 +979,12 @@ function openP(k){
     ${(()=>{const lastI=ms.reduce((b,m,i)=>m?i:b,-1);return barsHTML(days.map((d,i)=>({d,i})).map(({d,i})=>{const m=ms[i];return m?{h:m.v/Math.max(1,m.v+m.p),lab:short(d.label),hi:i===lastI,tip:m.v+"–"+m.p,txt:m.v+"-"+m.p}:{none:1,lab:short(d.label)};}));})()}</div>`:""}
   <div class="sec"><h2>Quote</h2></div>
   <div class="kv"><div class="ic">${ICON.card}</div><div class="k">Quote versate</div><div class="v">${eur(p.versato)}</div></div>
-  <div class="kv"><div class="ic">${ICON.clock}</div><div class="k">Da saldare</div><div class="v ${p.dapagare<0?"neg":"ok"}">${p.dapagare<0?eur(Math.abs(p.dapagare)):"Niente 👍"}</div></div>
-  ${hist.length?`<div class="sec" style="margin-top:22px"><h2>Pagamenti per serata</h2><span class="ct">${hist.filter(x=>x.paid).length}/${hist.filter(x=>x.c).length} pagate</span></div>
-  <div class="phist">${hist.map(x=>`<div class="ph-r"><div class="ph-d"><b>${x.lab?lungo(x.lab):"–"}</b><span>${x.c?"presente":"assente"}</span></div>
-    ${x.paid?`<span class="ph-ok">${ICON.check} ${eur(x.eur)}</span>`:`<span class="ph-no">da pagare</span>`}</div>`).join("")}</div>`:""}`;
+  ${AQ.credito>0.001?`<div class="kv credk"><div class="ic">${ICON.check}</div><div class="k">Credito<small>copre ${Math.floor(AQ.credito/AQ.Q)} ${Math.floor(AQ.credito/AQ.Q)==1?"serata futura":"serate future"}</small></div><div class="v ok">+${eur(AQ.credito)}</div></div>`
+   :`<div class="kv"><div class="ic">${ICON.clock}</div><div class="k">Da saldare</div><div class="v ${p.dapagare<0?"neg":"ok"}">${p.dapagare<0?eur(Math.abs(p.dapagare)):"Niente 👍"}</div></div>`}
+  ${hist.length?`<div class="sec" style="margin-top:22px"><h2>Pagamenti per serata</h2><span class="ct">${hist.filter(x=>x.full).length}/${hist.length} pagate</span></div>
+  <div class="phist">${hist.map(x=>`<div class="ph-r"><div class="ph-d"><b>${x.lab?lungo(x.lab):"–"}</b><span>presente</span></div>
+    ${x.full?`<span class="ph-ok">${ICON.check} ${eur(x.pag)}</span>`:(x.pag>0?`<span class="ph-no">${eur(x.pag)} su ${eur(AQ.Q)}</span>`:`<span class="ph-no">da pagare</span>`)}</div>`).join("")}</div>
+  <p class="note" style="margin:8px 6px 0">Ogni serata costa ${eur(AQ.Q)}: i soldi versati coprono le serate dalla più vecchia${AQ.credito>0.001?`, l'avanzo resta come credito per le prossime`:""}.</p>`:""}`;
   const s=$("#sheet"); s.scrollTop=0; s.classList.add("open");
   const bars=s.querySelector(".bars"); if(bars) fitBars(bars);
 }
