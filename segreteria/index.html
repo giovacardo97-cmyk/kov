@@ -117,6 +117,13 @@ body.editing .bar{display:none}
 .tit{display:flex;align-items:center;justify-content:space-between;margin:22px 0 10px}.tit h2{margin:0 4px}
 .extra{background:none;border:1.5px solid var(--lime);color:var(--lime);border-radius:12px;padding:7px 12px;font-weight:800;font-size:14px;cursor:pointer}
 .salvo{color:var(--lime);font-weight:700}
+.ok-s{font-size:13px;font-weight:700;color:var(--mute)}
+.stat{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.stat div{background:var(--card2);border-radius:14px;padding:10px;text-align:center;font-size:18px;font-weight:800}
+.stat .lab{font-style:normal;display:block;font-size:11px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-top:3px}
+.stat .deve,.stat .soldi,.stat .ok-s{font-size:15px}
+#stLista .v{color:var(--lime)}#stLista .p{color:var(--red)}
+.tabs button{padding:10px 4px}
 </style>
 </head>
 <body>
@@ -126,9 +133,10 @@ body.editing .bar{display:none}
     <button class="x" style="font-size:22px" title="Collegamento" onclick="apriSetup()">⚙</button>
   </header>
   <div class="warn" id="avvisoMotore" style="display:none;background:#3a1d1a;border-radius:14px;padding:10px 12px;margin-bottom:12px;font-weight:700">Il motore nel foglio non è aggiornato: incolla il nuovo Codice.gs in Apps Script e pubblica una Nuova versione. Finché non lo fai, l'aggiunta di giocatori nuovi è bloccata.</div>
-  <div class="tabs"><button id="tSerata" class="on" onclick="tab('serata')">Serata</button><button id="tCassa" onclick="tab('cassa')">Cassa</button></div>
+  <div class="tabs"><button id="tSerata" class="on" onclick="tab('serata')">Serata</button><button id="tCassa" onclick="tab('cassa')">Cassa</button><button id="tGioc" onclick="tab('gioc')">Giocatori</button></div>
   <div id="vSerata"></div>
   <div id="vCassa" style="display:none"></div>
+  <div id="vGioc" style="display:none"></div>
 </div>
 <div class="bar" id="bar"><div class="in"><div class="info" id="barInfo"></div></div></div>
 <div class="modal" id="mNuovo" onclick="if(event.target===this)chiudi()"><div class="sheet">
@@ -152,6 +160,12 @@ body.editing .bar{display:none}
 <div class="modal" id="mDom" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <div id="dTesto" style="font-weight:700;font-size:17px;margin:4px 2px 18px"></div>
   <div class="row"><button class="btn" style="flex:1" onclick="$('mDom').classList.remove('show')">Annulla</button><button class="btn lime" style="flex:2" id="dOk">OK</button></div>
+</div></div>
+<div class="modal" id="mStor" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="max-height:85vh;display:flex;flex-direction:column">
+  <h2 style="margin-top:0;font-size:20px;text-transform:none;letter-spacing:0;color:#fff" id="stTit"></h2>
+  <div class="stat" id="stStat"></div>
+  <div class="list" id="stLista" style="overflow-y:auto;background:var(--card2);margin-top:12px"></div>
+  <button class="btn" style="width:100%;margin-top:12px" onclick="$('mStor').classList.remove('show')">Chiudi</button>
 </div></div>
 <div class="modal" id="mDeb" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="max-height:80vh;display:flex;flex-direction:column">
   <h2 style="margin-top:0" id="debTit"></h2>
@@ -209,9 +223,12 @@ async function salvaSetup(){
   $("mSetup").classList.remove("show");
   try{carica(await call("caricaStato"),false);toast("Collegato al foglio ✓");}catch(e){}
 }
-function tab(t){$("vSerata").style.display=t==="serata"?"":"none";$("vCassa").style.display=t==="cassa"?"":"none";
-  $("tSerata").className=t==="serata"?"on":"";$("tCassa").className=t==="cassa"?"on":"";$("bar").style.display=t==="serata"?"":"none";
-  if(t==="cassa")renderCassa();}
+let TAB="serata";
+function tab(t){TAB=t;
+  $("vSerata").style.display=t==="serata"?"":"none";$("vCassa").style.display=t==="cassa"?"":"none";$("vGioc").style.display=t==="gioc"?"":"none";
+  $("tSerata").className=t==="serata"?"on":"";$("tCassa").className=t==="cassa"?"on":"";$("tGioc").className=t==="gioc"?"on":"";
+  $("bar").style.display=t==="serata"?"":"none";
+  if(t==="cassa")renderCassa(); if(t==="gioc")renderGioc();}
 function chiedi(t,ok,fn){$("dTesto").textContent=t;$("dOk").textContent=ok;$("dOk").onclick=()=>{$("mDom").classList.remove("show");fn();};$("mDom").classList.add("show");}
 
 function carica(stato,tieniGiornata){
@@ -221,7 +238,7 @@ function carica(stato,tieniGiornata){
   if(!tieniGiornata){const k=S.giornate.findIndex(g=>!g.giocata); J=k<0?S.giornate.length-1:k;}
   if(J>=S.giornate.length)J=S.giornate.length-1;
   C=JSON.parse(JSON.stringify(S.cassa)); C.spese.forEach(r=>r._neg=r.euro!==""&&r.euro<0);
-  renderSerata(); if($("vCassa").style.display!=="none")renderCassa();
+  renderSerata(); if($("vCassa").style.display!=="none")renderCassa(); if(TAB==="gioc")renderGioc();
 }
 
 /* stato di un giocatore nella giornata scelta */
@@ -418,6 +435,41 @@ function apriDebiti(){
   $("debLista").innerHTML=D.length?D.map(x=>`<div class="pl" style="cursor:default"><div class="nome">${nomeDi(x.g)}</div><span class="deve">${fmt(x.deve)}</span></div>`).join(""):`<div class="vuoto">Tutti in regola</div>`;
   $("mDeb").classList.add("show");
 }
+/* ------------------------------------------------------------ GIOCATORI */
+let cercaG="";
+function schedaGioc(i){
+  const g=S.giocatori[i];let pres=0,pag=0;const righe=[];
+  S.celle[i].forEach((c,j)=>{const p=!!c[2]||c[0]!==""||c[1]!=="",e=c[3]===""?0:+c[3];if(p)pres++;pag+=e;
+    if(p||c[3]!=="")righe.push({j,p,v:c[0],pp:c[1],e:c[3]});});
+  const q=(S.cassa.quote||[]).find(x=>x.key===g.key);
+  const saldo=q?Math.round((+q.daPagare||0)*100)/100:Math.round((pag-pres*QUOTA)*100)/100;
+  return {g,pres,pag:q?+q.versato:pag,saldo,righe};
+}
+const saldoTxt=x=>x<-0.001?`<span class="deve">deve ${fmt(-x)}</span>`:x>0.001?`<span class="soldi">+${fmt(x)}</span>`:`<span class="ok-s">in regola</span>`;
+function renderGioc(){
+  const L=S.giocatori.map((g,i)=>schedaGioc(i));
+  const deb=L.filter(x=>x.saldo<-0.001);
+  let h=`<h2>Giocatori · ${L.length}</h2><input class="cerca" placeholder="Cerca…" value="${esc(cercaG)}" oninput="cercaG=this.value.toLowerCase();$('listaG').innerHTML=htmlListaG()">
+    <div class="sub" style="margin:-2px 4px 10px">${deb.length?`${deb.length} ${deb.length==1?"persona deve":"persone devono"} in tutto ${fmt(deb.reduce((s,x)=>s-x.saldo,0))}`:"Tutti in regola"}</div>
+    <div class="list" id="listaG">${htmlListaG()}</div>`;
+  $("vGioc").innerHTML=h;
+}
+function htmlListaG(){
+  const L=S.giocatori.map((g,i)=>({i,...schedaGioc(i)})).filter(x=>!cercaG||(x.g.nome+" "+x.g.cognome).toLowerCase().includes(cercaG));
+  return L.length?L.map(x=>`<div class="pl" onclick="apriStorico(${x.i})"><div class="nome">${nomeDi(x.g)}<small>${x.pres} ${x.pres==1?"presenza":"presenze"} · versato ${fmt(x.pag)}</small></div>${saldoTxt(x.saldo)}</div>`).join(""):`<div class="vuoto">Nessuno</div>`;
+}
+function apriStorico(i){
+  const x=schedaGioc(i);
+  $("stTit").innerHTML=nomeDi(x.g);
+  $("stStat").innerHTML=`<div><b>${x.pres}</b><i class="lab">presenze</i></div><div><b>${fmt(x.pag)}</b><i class="lab">versato</i></div><div>${saldoTxt(x.saldo)}<i class="lab">saldo</i></div>`;
+  const R=x.righe.slice().reverse();
+  $("stLista").innerHTML=R.length?R.map(r=>{const g=S.giornate[r.j];
+    const gioco=r.p?(r.v===""&&r.pp===""?"ha giocato":`ha giocato · <b class="v">${r.v}</b> V <b class="p">${r.pp}</b> P`):"non ha giocato";
+    const soldi=r.e!==""?`<span class="soldi">${fmt(+r.e)}</span>`:(r.p?`<span class="deve">da pagare</span>`:"");
+    return `<div class="pl" style="cursor:default"><div class="nome">G${r.j+1} · ${esc(g.label)}<small>${gioco}</small></div>${soldi}</div>`;}).join(""):`<div class="vuoto">Ancora nessuna serata</div>`;
+  $("mStor").classList.add("show");
+}
+
 function renderCassa(){
   const seg=segnatePerMese();
   const R=conti();
